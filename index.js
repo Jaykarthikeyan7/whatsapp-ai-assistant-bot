@@ -1,12 +1,3 @@
-// const { Client, LocalAuth } = require('whatsapp-web.js');
-// const qrcode = require('qrcode-terminal');
-// const Groq = require('groq-sdk');
-
-// // Your Groq API key
-// const groq = new Groq({ apiKey: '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' });
-
-
-
 require('dotenv').config();
 const { Client, LocalAuth } = require('whatsapp-web.js');
 const qrcode = require('qrcode-terminal');
