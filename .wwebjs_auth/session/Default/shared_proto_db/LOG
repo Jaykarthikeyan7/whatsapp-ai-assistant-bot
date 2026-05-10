@@ -1,3 +1,2 @@
-2026/05/08-14:41:37.010 1ab0 Reusing MANIFEST C:\Users\jayka\whatsapp-ai-bot\whatsapp-bot\.wwebjs_auth\session\Default\shared_proto_db/MANIFEST-000001
-2026/05/08-14:41:37.010 1ab0 Recovering log #3
-2026/05/08-14:41:37.011 1ab0 Reusing old log C:\Users\jayka\whatsapp-ai-bot\whatsapp-bot\.wwebjs_auth\session\Default\shared_proto_db/000003.log 
+2026/05/10-22:45:46.961 2b1c Creating DB C:\Users\jayka\whatsapp-ai-bot\whatsapp-bot\.wwebjs_auth\session\Default\shared_proto_db since it was missing.
+2026/05/10-22:45:46.982 2b1c Reusing MANIFEST C:\Users\jayka\whatsapp-ai-bot\whatsapp-bot\.wwebjs_auth\session\Default\shared_proto_db/MANIFEST-000001

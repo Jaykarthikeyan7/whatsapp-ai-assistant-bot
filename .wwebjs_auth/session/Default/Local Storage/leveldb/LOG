@@ -1,6 +1,2 @@
-2026/05/08-14:41:36.910 43dc Reusing MANIFEST C:\Users\jayka\whatsapp-ai-bot\whatsapp-bot\.wwebjs_auth\session\Default\Local Storage\leveldb/MANIFEST-000001
-2026/05/08-14:41:36.920 43dc Recovering log #4
-2026/05/08-14:41:36.924 43dc Reusing old log C:\Users\jayka\whatsapp-ai-bot\whatsapp-bot\.wwebjs_auth\session\Default\Local Storage\leveldb/000004.log 
-2026/05/08-14:41:47.790 503c Level-0 table #8: started
-2026/05/08-14:41:47.801 503c Level-0 table #8: 16574 bytes OK
-2026/05/08-14:41:47.806 503c Delete type=0 #4
+2026/05/10-22:45:47.035 2194 Creating DB C:\Users\jayka\whatsapp-ai-bot\whatsapp-bot\.wwebjs_auth\session\Default\Local Storage\leveldb since it was missing.
+2026/05/10-22:45:47.065 2194 Reusing MANIFEST C:\Users\jayka\whatsapp-ai-bot\whatsapp-bot\.wwebjs_auth\session\Default\Local Storage\leveldb/MANIFEST-000001

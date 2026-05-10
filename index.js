@@ -4,7 +4,8 @@ const qrcode = require('qrcode-terminal');
 const Groq = require('groq-sdk');
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
-// YOUR TEXTING STYLE — edit this to match how you text!
+
+// YOUR TEXTING STYLE
 const MY_STYLE = `
 You are JK, a Tamil college student from Coimbatore.
 Reply exactly like JK texts on WhatsApp:
@@ -18,51 +19,83 @@ Reply exactly like JK texts on WhatsApp:
 Examples of how JK texts:
 - "dei sikaram va"
 - "seri da"
-- "bro time enna "
+- "bro time enna"
 - "gym la irken da"
 - "illa da busy"
 `;
 
-// Create WhatsApp client
+// MEMORY - stores conversation history for each contact
+const conversations = {};
+
+// How many messages to remember per contact
+const MAX_MESSAGES = 10;
+
 const client = new Client({
     authStrategy: new LocalAuth()
 });
 
-// Show QR code
 client.on('qr', (qr) => {
     console.log('Scan this QR code with your WhatsApp:');
     qrcode.generate(qr, { small: true });
 });
 
-// When connected
 client.on('ready', () => {
     console.log('WhatsApp connected! Bot is running...');
 });
 
-// When message comes in
 client.on('message', async (message) => {
 
-    // Filter out unwanted messages
+    // Filter unwanted messages
     if (message.from === 'status@broadcast') return;
     if (message.from.includes('@g.us')) return;
     if (message.from.includes('@newsletter')) return;
 
-    console.log('Message from:', message.from);
-    console.log('Message:', message.body);
+    const sender = message.from;
+    const text = message.body;
+
+    console.log('Message from:', sender);
+    console.log('Message:', text);
+
+    // If this contact has no history yet, create empty array
+    if (!conversations[sender]) {
+        conversations[sender] = [];
+    }
+
+    // Add friend's message to their history
+    conversations[sender].push({
+        role: 'user',
+        content: text
+    });
+
+    // Keep only last MAX_MESSAGES messages
+    if (conversations[sender].length > MAX_MESSAGES) {
+        conversations[sender].shift();
+    }
 
     try {
-        // Send to Groq AI
+        // Send full conversation history to AI
         const response = await groq.chat.completions.create({
             model: 'llama-3.3-70b-versatile',
             messages: [
                 { role: 'system', content: MY_STYLE },
-                { role: 'user', content: message.body }
+                ...conversations[sender]
             ]
         });
 
         // Get AI reply
         const reply = response.choices[0].message.content;
         console.log('AI Reply:', reply);
+
+        // Save AI reply to history too
+        conversations[sender].push({
+            role: 'assistant',
+            content: reply
+        });
+
+        // Keep history limited
+        if (conversations[sender].length > MAX_MESSAGES) {
+            conversations[sender].shift();
+        }
 
         // Send reply on WhatsApp
         message.reply(reply);
@@ -72,5 +105,4 @@ client.on('message', async (message) => {
     }
 });
 
-// Start
 client.initialize();
