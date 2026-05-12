@@ -2,6 +2,7 @@ require('dotenv').config();
 const { Client, LocalAuth } = require('whatsapp-web.js');
 const qrcode = require('qrcode-terminal');
 const Groq = require('groq-sdk');
+const mysql = require('mysql2/promise');
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
@@ -24,11 +25,38 @@ Examples of how JK texts:
 - "illa da busy"
 `;
 
-// MEMORY - stores conversation history for each contact
-const conversations = {};
+// Database connection
+let db;
 
-// How many messages to remember per contact
-const MAX_MESSAGES = 10;
+async function connectDB() {
+    db = await mysql.createConnection({
+        host: 'localhost',
+        user: 'root',
+        password: process.env.DB_PASSWORD,
+        database: 'whatsapp_bot'
+    });
+    console.log('Database connected!');
+}
+
+// Get last 10 messages for a contact
+async function getHistory(sender) {
+    const [rows] = await db.execute(
+        'SELECT role, message FROM conversations WHERE sender = ? ORDER BY created_at DESC LIMIT 10',
+        [sender]
+    );
+    return rows.reverse().map(row => ({
+        role: row.role,
+        content: row.message
+    }));
+}
+
+// Save message to database
+async function saveMessage(sender, role, message) {
+    await db.execute(
+        'INSERT INTO conversations (sender, role, message) VALUES (?, ?, ?)',
+        [sender, role, message]
+    );
+}
 
 const client = new Client({
     authStrategy: new LocalAuth()
@@ -45,7 +73,6 @@ client.on('ready', () => {
 
 client.on('message', async (message) => {
 
-    // Filter unwanted messages
     if (message.from === 'status@broadcast') return;
     if (message.from.includes('@g.us')) return;
     if (message.from.includes('@newsletter')) return;
@@ -56,46 +83,27 @@ client.on('message', async (message) => {
     console.log('Message from:', sender);
     console.log('Message:', text);
 
-    // If this contact has no history yet, create empty array
-    if (!conversations[sender]) {
-        conversations[sender] = [];
-    }
-
-    // Add friend's message to their history
-    conversations[sender].push({
-        role: 'user',
-        content: text
-    });
-
-    // Keep only last MAX_MESSAGES messages
-    if (conversations[sender].length > MAX_MESSAGES) {
-        conversations[sender].shift();
-    }
-
     try {
-        // Send full conversation history to AI
+        // Save friend's message to database
+        await saveMessage(sender, 'user', text);
+
+        // Get conversation history from database
+        const history = await getHistory(sender);
+
+        // Send to Groq AI
         const response = await groq.chat.completions.create({
             model: 'llama-3.3-70b-versatile',
             messages: [
                 { role: 'system', content: MY_STYLE },
-                ...conversations[sender]
+                ...history
             ]
         });
 
-        // Get AI reply
         const reply = response.choices[0].message.content;
         console.log('AI Reply:', reply);
 
-        // Save AI reply to history too
-        conversations[sender].push({
-            role: 'assistant',
-            content: reply
-        });
-
-        // Keep history limited
-        if (conversations[sender].length > MAX_MESSAGES) {
-            conversations[sender].shift();
-        }
+        // Save AI reply to database
+        await saveMessage(sender, 'assistant', reply);
 
         // Send reply on WhatsApp
         message.reply(reply);
@@ -105,4 +113,10 @@ client.on('message', async (message) => {
     }
 });
 
-client.initialize();
+// Start everything
+async function start() {
+    await connectDB();
+    client.initialize();
+}
+
+start();
