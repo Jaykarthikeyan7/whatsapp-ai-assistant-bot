@@ -1,31 +1,12 @@
 require('dotenv').config();
 const { Client, LocalAuth } = require('whatsapp-web.js');
 const qrcode = require('qrcode-terminal');
-const Groq = require('groq-sdk');
 const mysql = require('mysql2/promise');
+const axios = require('axios');
 
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+// Spring Boot API URL
+const SPRING_BOOT_URL = 'http://localhost:8080/api/chat';
 
-// YOUR TEXTING STYLE
-const MY_STYLE = `
-You are JK, a Tamil college student from Coimbatore.
-Reply exactly like JK texts on WhatsApp:
-- Use Thanglish (Tamil + English mixed)
-- Use words like "la", "machan", "bro", "dei"
-- Keep replies very short
-- Never use punctuation or capital letters
-- Use casual Tamil slang
-- Sound like a real college student
-
-Examples of how JK texts:
-- "dei sikaram va"
-- "seri da"
-- "bro time enna"
-- "gym la irken da"
-- "illa da busy"
-`;
-
-// Database connection
 let db;
 
 async function connectDB() {
@@ -38,16 +19,14 @@ async function connectDB() {
     console.log('Database connected!');
 }
 
-// Get last 10 messages for a contact
-async function getHistory(sender) {
+// Get friend type from database
+async function getFriendType(sender) {
     const [rows] = await db.execute(
-        'SELECT role, message FROM conversations WHERE sender = ? ORDER BY created_at DESC LIMIT 10',
+        'SELECT name, type FROM friends WHERE sender = ?',
         [sender]
     );
-    return rows.reverse().map(row => ({
-        role: row.role,
-        content: row.message
-    }));
+    if (rows.length > 0) return rows[0];
+    return { name: 'Unknown', type: 'unknown' };
 }
 
 // Save message to database
@@ -84,25 +63,24 @@ client.on('message', async (message) => {
     console.log('Message:', text);
 
     try {
-        // Save friend's message to database
+        // Get friend type
+        const friend = await getFriendType(sender);
+        console.log('Friend:', friend.name, '| Type:', friend.type);
+
+        // Save friend's message
         await saveMessage(sender, 'user', text);
 
-        // Get conversation history from database
-        const history = await getHistory(sender);
-
-        // Send to Groq AI
-        const response = await groq.chat.completions.create({
-            model: 'llama-3.3-70b-versatile',
-            messages: [
-                { role: 'system', content: MY_STYLE },
-                ...history
-            ]
+        // Call Spring Boot API
+        const response = await axios.post(SPRING_BOOT_URL, {
+            sender: sender,
+            message: text,
+            friendType: friend.type
         });
 
-        const reply = response.choices[0].message.content;
+        const reply = response.data;
         console.log('AI Reply:', reply);
 
-        // Save AI reply to database
+        // Save AI reply
         await saveMessage(sender, 'assistant', reply);
 
         // Send reply on WhatsApp
@@ -113,7 +91,6 @@ client.on('message', async (message) => {
     }
 });
 
-// Start everything
 async function start() {
     await connectDB();
     client.initialize();
